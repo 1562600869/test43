@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线客服</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .chat-container {
+            width: 100%;
+            max-width: 400px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            height: 600px;
+        }
+        .chat-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px 12px 0 0;
+        }
+        .chat-header h1 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+        .chat-header .status {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+        .chat-status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            margin-top: 8px;
+            background: rgba(255, 255, 255, 0.2);
+        }
+        .chat-status-badge.waiting {
+            background: #ffc107;
+            color: #333;
+        }
+        .chat-status-badge.active {
+            background: #4caf50;
+            color: white;
+        }
+        .chat-status-badge.closed {
+            background: #9e9e9e;
+            color: white;
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #fafafa;
+        }
+        .message {
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+        .message .bubble {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            line-height: 1.4;
+            word-wrap: break-word;
+        }
+        .message.visitor {
+            align-items: flex-end;
+        }
+        .message.visitor .bubble {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+        .message.agent {
+            align-items: flex-start;
+        }
+        .message.agent .bubble {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 4px;
+        }
+        .message.system {
+            align-items: center;
+        }
+        .message.system .bubble {
+            background: #f0f0f0;
+            color: #666;
+            font-size: 12px;
+            text-align: center;
+        }
+        .message .time {
+            font-size: 10px;
+            color: #999;
+            margin-top: 4px;
+        }
+        .chat-input {
+            padding: 15px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            border-radius: 0 0 12px 12px;
+            display: flex;
+            gap: 10px;
+        }
+        .chat-input input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #e0e0e0;
+            border-radius: 24px;
+            outline: none;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        .chat-input input:focus {
+            border-color: #667eea;
+        }
+        .chat-input input:disabled {
+            background: #f5f5f5;
+            cursor: not-allowed;
+        }
+        .chat-input button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 24px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: transform 0.2s, opacity 0.2s;
+        }
+        .chat-input button:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+        .chat-input button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .typing-indicator {
+            padding: 10px;
+            text-align: center;
+            color: #999;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <h1>在线客服</h1>
+            <div class="status" id="agent-status">正在连接...</div>
+            <span class="chat-status-badge waiting" id="status-badge">等待中</span>
+        </div>
+        <div class="chat-messages" id="messages-container">
+        </div>
+        <div class="typing-indicator" id="typing-indicator" style="display: none;">
+            客服正在输入...
+        </div>
+        <div class="chat-input">
+            <input type="text" id="message-input" placeholder="请输入您的问题..." autocomplete="off">
+            <button id="send-button">发送</button>
+        </div>
+    </div>
+
+    <script>
+        const sessionId = "{{ session_id }}";
+        let ws = null;
+        let isConnected = false;
+        let sessionStatus = 'waiting';
+
+        const messagesContainer = document.getElementById('messages-container');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+        const statusBadge = document.getElementById('status-badge');
+        const agentStatus = document.getElementById('agent-status');
+        const typingIndicator = document.getElementById('typing-indicator');
+
+        function connect() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}/ws/visitor/${sessionId}/`);
+
+            ws.onopen = function() {
+                console.log('WebSocket connected');
+                isConnected = true;
+                updateUI();
+            };
+
+            ws.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                handleMessage(data);
+            };
+
+            ws.onclose = function() {
+                console.log('WebSocket disconnected');
+                isConnected = false;
+                updateUI();
+                setTimeout(connect, 3000);
+            };
+
+            ws.onerror = function(error) {
+                console.error('WebSocket error:', error);
+            };
+        }
+
+        function handleMessage(data) {
+            switch (data.type) {
+                case 'chat_message':
+                    addMessage(data.message, data.sender_type, data.timestamp);
+                    break;
+                case 'system_message':
+                    addMessage(data.message, 'system');
+                    break;
+                case 'session_status':
+                    updateSessionStatus(data.status, data.agent_name);
+                    break;
+            }
+        }
+
+        function addMessage(content, senderType, timestamp) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${senderType}`;
+
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            bubble.textContent = content;
+
+            messageDiv.appendChild(bubble);
+
+            if (timestamp) {
+                const timeSpan = document.createElement('span');
+                timeSpan.className = 'time';
+                const date = new Date(timestamp);
+                timeSpan.textContent = date.toLocaleTimeString('zh-CN');
+                messageDiv.appendChild(timeSpan);
+            }
+
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function updateSessionStatus(status, agentName) {
+            sessionStatus = status;
+            
+            statusBadge.className = 'chat-status-badge ' + status;
+            
+            if (status === 'waiting') {
+                statusBadge.textContent = '等待中';
+                agentStatus.textContent = '正在等待客服接入...';
+            } else if (status === 'active') {
+                statusBadge.textContent = '对话中';
+                agentStatus.textContent = agentName ? `客服 ${agentName} 已接入` : '客服已接入';
+            } else if (status === 'closed') {
+                statusBadge.textContent = '已结束';
+                agentStatus.textContent = '会话已结束';
+            }
+            
+            updateUI();
+        }
+
+        function updateUI() {
+            const isDisabled = !isConnected || sessionStatus === 'closed';
+            messageInput.disabled = isDisabled;
+            sendButton.disabled = isDisabled;
+        }
+
+        function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message || !isConnected || sessionStatus === 'closed') return;
+
+            ws.send(JSON.stringify({
+                message: message,
+                action: 'send'
+            }));
+
+            messageInput.value = '';
+        }
+
+        sendButton.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        connect();
+    </script>
+</body>
+</html>

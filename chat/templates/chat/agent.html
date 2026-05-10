@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>客服工作台</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        .header h1 {
+            font-size: 18px;
+        }
+        .header .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .header .user-info span {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .header .status-dot {
+            width: 10px;
+            height: 10px;
+            background: #4caf50;
+            border-radius: 50%;
+        }
+        .header .user-info a {
+            color: white;
+            text-decoration: none;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 6px;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+        .header .user-info a:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        .header .notification {
+            position: relative;
+        }
+        .header .notification .badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: #ff5722;
+            color: white;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .main-container {
+            display: flex;
+            height: calc(100vh - 60px);
+        }
+        .sidebar {
+            width: 320px;
+            background: white;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar-tabs {
+            display: flex;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .sidebar-tabs button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: none;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            transition: all 0.3s;
+        }
+        .sidebar-tabs button.active {
+            color: #667eea;
+            border-bottom: 2px solid #667eea;
+            font-weight: 500;
+        }
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+        }
+        .session-item {
+            padding: 15px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .session-item:hover {
+            background: #f5f5f5;
+        }
+        .session-item.active {
+            background: #e8eaf6;
+            border-left: 3px solid #667eea;
+        }
+        .session-item .session-info h4 {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 4px;
+        }
+        .session-item .session-info p {
+            font-size: 12px;
+            color: #999;
+        }
+        .session-item .unread-badge {
+            background: #ff5722;
+            color: white;
+            border-radius: 10px;
+            padding: 2px 8px;
+            font-size: 11px;
+        }
+        .chat-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: white;
+        }
+        .chat-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .chat-header h3 {
+            font-size: 16px;
+            color: #333;
+        }
+        .chat-actions {
+            display: flex;
+            gap: 10px;
+        }
+        .chat-actions button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        .btn-transfer {
+            background: #ffc107;
+            color: #333;
+        }
+        .btn-transfer:hover {
+            background: #ffb300;
+        }
+        .btn-close {
+            background: #f44336;
+            color: white;
+        }
+        .btn-close:hover {
+            background: #d32f2f;
+        }
+        .btn-accept {
+            background: #4caf50;
+            color: white;
+        }
+        .btn-accept:hover {
+            background: #43a047;
+        }
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            background: #fafafa;
+        }
+        .message {
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+        .message .bubble {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            line-height: 1.4;
+            word-wrap: break-word;
+        }
+        .message.visitor {
+            align-items: flex-start;
+        }
+        .message.visitor .bubble {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 4px;
+        }
+        .message.agent {
+            align-items: flex-end;
+        }
+        .message.agent .bubble {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+        .message.system {
+            align-items: center;
+        }
+        .message.system .bubble {
+            background: #f0f0f0;
+            color: #666;
+            font-size: 12px;
+            text-align: center;
+        }
+        .message .time {
+            font-size: 10px;
+            color: #999;
+            margin-top: 4px;
+        }
+        .chat-input {
+            padding: 15px 20px;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+        }
+        .chat-input input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #e0e0e0;
+            border-radius: 24px;
+            outline: none;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        .chat-input input:focus {
+            border-color: #667eea;
+        }
+        .chat-input input:disabled {
+            background: #f5f5f5;
+        }
+        .chat-input button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 24px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: transform 0.2s;
+        }
+        .chat-input button:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+        .chat-input button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #999;
+        }
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        .empty-state p {
+            font-size: 14px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.show {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 400px;
+        }
+        .modal-content h3 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+        .modal-content select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .modal-actions button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-cancel {
+            background: #e0e0e0;
+            color: #333;
+        }
+        .btn-confirm {
+            background: #667eea;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>客服工作台</h1>
+        <div class="user-info">
+            <span class="notification">
+                <span class="status-dot"></span>
+                {{ username }}
+                <span class="badge" id="unread-badge" style="display: none;">0</span>
+            </span>
+            <a href="{% url 'agent_logout' %}">退出登录</a>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="sidebar">
+            <div class="sidebar-tabs">
+                <button class="active" data-tab="waiting">
+                    等待中 <span id="waiting-count" style="color: #ff5722; font-weight: bold;"></span>
+                </button>
+                <button data-tab="active">
+                    我的会话 <span id="active-count" style="color: #4caf50; font-weight: bold;"></span>
+                </button>
+            </div>
+            <div class="sidebar-content">
+                <div id="waiting-list" class="session-list"></div>
+                <div id="active-list" class="session-list" style="display: none;"></div>
+            </div>
+        </div>
+
+        <div class="chat-area">
+            <div class="chat-header" id="chat-header" style="display: none;">
+                <h3 id="chat-title">会话详情</h3>
+                <div class="chat-actions" id="chat-actions">
+                </div>
+            </div>
+            <div class="chat-messages" id="chat-messages">
+                <div class="empty-state" id="empty-state">
+                    <div class="icon">💬</div>
+                    <p>请选择一个会话开始对话</p>
+                </div>
+            </div>
+            <div class="chat-input" id="chat-input" style="display: none;">
+                <input type="text" id="message-input" placeholder="输入消息..." autocomplete="off">
+                <button id="send-button">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="transfer-modal">
+        <div class="modal-content">
+            <h3>转接会话</h3>
+            <select id="transfer-agent-select">
+                <option value="">请选择要转接的客服</option>
+            </select>
+            <div class="modal-actions">
+                <button class="btn-cancel" id="transfer-cancel">取消</button>
+                <button class="btn-confirm" id="transfer-confirm">确认转接</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let currentSessionId = null;
+        let currentSessionStatus = null;
+        let waitingSessions = [];
+        let activeSessions = [];
+        let onlineAgents = [];
+
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/ws/agent/`;
+
+        function connect() {
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = function() {
+                console.log('Agent WebSocket connected');
+                refreshOnlineAgents();
+            };
+
+            ws.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                handleMessage(data);
+            };
+
+            ws.onclose = function() {
+                console.log('Agent WebSocket disconnected, reconnecting...');
+                setTimeout(connect, 3000);
+            };
+
+            ws.onerror = function(error) {
+                console.error('WebSocket error:', error);
+            };
+        }
+
+        function handleMessage(data) {
+            switch (data.type) {
+                case 'unread_count':
+                    updateUnreadBadge(data.count);
+                    break;
+                case 'waiting_sessions':
+                    waitingSessions = data.sessions;
+                    renderWaitingList();
+                    break;
+                case 'my_sessions':
+                    activeSessions = data.sessions;
+                    renderActiveList();
+                    break;
+                case 'waiting_session':
+                    handleWaitingSession(data);
+                    break;
+                case 'session_accepted':
+                    handleSessionAccepted(data.session_id, data.agent_name);
+                    break;
+                case 'chat_message':
+                    handleChatMessage(data);
+                    break;
+                case 'session_history':
+                    handleSessionHistory(data);
+                    break;
+                case 'session_transferred':
+                    handleSessionTransferred(data);
+                    break;
+                case 'session_closed':
+                    handleSessionClosed(data.session_id);
+                    break;
+            }
+        }
+
+        function updateUnreadBadge(count) {
+            const badge = document.getElementById('unread-badge');
+            if (count > 0) {
+                badge.textContent = count;
+                badge.style.display = 'inline-flex';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function handleWaitingSession(data) {
+            const exists = waitingSessions.find(s => s.id === data.session_id);
+            if (!exists) {
+                waitingSessions.unshift({
+                    id: data.session_id,
+                    visitor_id: data.visitor_id,
+                    initial_message: data.message,
+                    created_at: new Date().toISOString()
+                });
+                renderWaitingList();
+            }
+        }
+
+        function handleSessionAccepted(sessionId, agentName) {
+            waitingSessions = waitingSessions.filter(s => s.id !== sessionId);
+            renderWaitingList();
+        }
+
+        function handleChatMessage(data) {
+            if (data.session_id === currentSessionId) {
+                addMessage(data.message, data.sender_type);
+            } else {
+                if (data.sender_type === 'visitor') {
+                    updateUnreadBadge(parseInt(document.getElementById('unread-badge').textContent || '0') + 1);
+                }
+            }
+        }
+
+        function handleSessionHistory(data) {
+            if (data.session_id === currentSessionId) {
+                document.getElementById('chat-messages').innerHTML = '';
+                data.messages.forEach(msg => {
+                    addMessage(msg.content, msg.sender_type, msg.created_at);
+                });
+            }
+        }
+
+        function handleSessionTransferred(data) {
+            if (data.session_id === currentSessionId) {
+                addMessage(data.message, 'system');
+            }
+            ws.send(JSON.stringify({ action: 'get_online_agents' }));
+        }
+
+        function handleSessionClosed(sessionId) {
+            activeSessions = activeSessions.filter(s => s.id !== sessionId);
+            renderActiveList();
+            if (currentSessionId === sessionId) {
+                addMessage('会话已结束', 'system');
+                currentSessionStatus = 'closed';
+                updateChatHeader();
+            }
+        }
+
+        function renderWaitingList() {
+            const list = document.getElementById('waiting-list');
+            list.innerHTML = '';
+            document.getElementById('waiting-count').textContent = waitingSessions.length ? `(${waitingSessions.length})` : '';
+
+            if (waitingSessions.length === 0) {
+                list.innerHTML = '<div class="empty-state"><p>暂无等待中的会话</p></div>';
+                return;
+            }
+
+            waitingSessions.forEach(session => {
+                const item = document.createElement('div');
+                item.className = 'session-item' + (currentSessionId === session.id ? ' active' : '');
+                item.innerHTML = `
+                    <div class="session-info">
+                        <h4>访客 ${session.visitor_id.substring(0, 8)}</h4>
+                        <p>${session.initial_message || '新会话'}</p>
+                    </div>
+                `;
+                item.addEventListener('click', () => selectSession(session, 'waiting'));
+                list.appendChild(item);
+            });
+        }
+
+        function renderActiveList() {
+            const list = document.getElementById('active-list');
+            list.innerHTML = '';
+            document.getElementById('active-count').textContent = activeSessions.length ? `(${activeSessions.length})` : '';
+
+            if (activeSessions.length === 0) {
+                list.innerHTML = '<div class="empty-state"><p>暂无进行中的会话</p></div>';
+                return;
+            }
+
+            activeSessions.forEach(session => {
+                const item = document.createElement('div');
+                item.className = 'session-item' + (currentSessionId === session.id ? ' active' : '');
+                item.innerHTML = `
+                    <div class="session-info">
+                        <h4>访客 ${session.visitor_id.substring(0, 8)}</h4>
+                        <p>${session.initial_message || '进行中...'}</p>
+                    </div>
+                `;
+                item.addEventListener('click', () => selectSession(session, 'active'));
+                list.appendChild(item);
+            });
+        }
+
+        function selectSession(session, type) {
+            currentSessionId = session.id;
+            currentSessionStatus = type;
+            renderWaitingList();
+            renderActiveList();
+            showChatArea(session);
+
+            if (type === 'waiting') {
+                ws.send(JSON.stringify({
+                    action: 'accept_session',
+                    session_id: session.id
+                }));
+                activeSessions.push(session);
+                waitingSessions = waitingSessions.filter(s => s.id !== session.id);
+                renderWaitingList();
+                renderActiveList();
+            } else {
+                ws.send(JSON.stringify({
+                    action: 'get_online_agents'
+                }));
+            }
+        }
+
+        function showChatArea(session) {
+            document.getElementById('empty-state').style.display = 'none';
+            document.getElementById('chat-header').style.display = 'flex';
+            document.getElementById('chat-input').style.display = 'flex';
+            document.getElementById('chat-title').textContent = `访客 ${session.visitor_id.substring(0, 8)}`;
+            document.getElementById('chat-messages').innerHTML = '';
+            updateChatHeader();
+        }
+
+        function updateChatHeader() {
+            const actionsDiv = document.getElementById('chat-actions');
+            const messageInput = document.getElementById('message-input');
+            const sendButton = document.getElementById('send-button');
+
+            if (currentSessionStatus === 'waiting') {
+                actionsDiv.innerHTML = `
+                    <button class="btn-accept" onclick="acceptCurrentSession()">接入会话</button>
+                `;
+                messageInput.disabled = true;
+                sendButton.disabled = true;
+            } else if (currentSessionStatus === 'active') {
+                actionsDiv.innerHTML = `
+                    <button class="btn-transfer" onclick="showTransferModal()">转接</button>
+                    <button class="btn-close" onclick="closeCurrentSession()">结束会话</button>
+                `;
+                messageInput.disabled = false;
+                sendButton.disabled = false;
+            } else {
+                actionsDiv.innerHTML = '';
+                messageInput.disabled = true;
+                sendButton.disabled = true;
+            }
+        }
+
+        function addMessage(content, senderType, timestamp) {
+            const messagesContainer = document.getElementById('chat-messages');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${senderType}`;
+
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            bubble.textContent = content;
+
+            messageDiv.appendChild(bubble);
+
+            if (timestamp) {
+                const timeSpan = document.createElement('span');
+                timeSpan.className = 'time';
+                const date = new Date(timestamp);
+                timeSpan.textContent = date.toLocaleTimeString('zh-CN');
+                messageDiv.appendChild(timeSpan);
+            }
+
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function sendMessage() {
+            const message = document.getElementById('message-input').value.trim();
+            if (!message || !currentSessionId || currentSessionStatus !== 'active') return;
+
+            ws.send(JSON.stringify({
+                action: 'send_message',
+                session_id: currentSessionId,
+                message: message
+            }));
+
+            addMessage(message, 'agent');
+            document.getElementById('message-input').value = '';
+        }
+
+        function closeCurrentSession() {
+            if (!currentSessionId) return;
+            if (!confirm('确定要结束会话吗？')) return;
+
+            ws.send(JSON.stringify({
+                action: 'close_session',
+                session_id: currentSessionId
+            }));
+
+            addMessage('会话已结束', 'system');
+            currentSessionStatus = 'closed';
+            updateChatHeader();
+        }
+
+        function refreshOnlineAgents() {
+            ws.send(JSON.stringify({ action: 'get_online_agents' }));
+        }
+
+        function showTransferModal() {
+            const modal = document.getElementById('transfer-modal');
+            const select = document.getElementById('transfer-agent-select');
+            select.innerHTML = '<option value="">请选择要转接的客服</option>';
+
+            ws.send(JSON.stringify({ action: 'get_online_agents' }));
+
+            modal.classList.add('show');
+        }
+
+        function hideTransferModal() {
+            document.getElementById('transfer-modal').classList.remove('show');
+        }
+
+        document.getElementById('send-button').addEventListener('click', sendMessage);
+        document.getElementById('message-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        document.querySelectorAll('.sidebar-tabs button').forEach(button => {
+            button.addEventListener('click', function() {
+                document.querySelectorAll('.sidebar-tabs button').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                const tab = this.dataset.tab;
+                document.getElementById('waiting-list').style.display = tab === 'waiting' ? 'block' : 'none';
+                document.getElementById('active-list').style.display = tab === 'active' ? 'block' : 'none';
+            });
+        });
+
+        document.getElementById('transfer-cancel').addEventListener('click', hideTransferModal);
+        document.getElementById('transfer-confirm').addEventListener('click', function() {
+            const targetAgentId = document.getElementById('transfer-agent-select').value;
+            if (!targetAgentId) return;
+
+            ws.send(JSON.stringify({
+                action: 'transfer_session',
+                session_id: currentSessionId,
+                target_agent_id: targetAgentId
+            }));
+
+            addMessage('会话已转接', 'system');
+            activeSessions = activeSessions.filter(s => s.id !== currentSessionId);
+            renderActiveList();
+            currentSessionId = null;
+            currentSessionStatus = null;
+            document.getElementById('empty-state').style.display = 'flex';
+            document.getElementById('chat-header').style.display = 'none';
+            document.getElementById('chat-input').style.display = 'none';
+            hideTransferModal();
+        });
+
+        connect();
+    </script>
+</body>
+</html>
